@@ -1,0 +1,16 @@
+build/
+.gradle/
+.kotlin/
+.tools/
+run/
+.idea/
+.vscode/
+out/
+*.iml
+*.log
+.DS_Store
+context.md
+ROADMAP.md
+tools/inputs/
+*.local
+*.env

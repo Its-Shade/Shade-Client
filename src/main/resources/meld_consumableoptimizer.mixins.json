@@ -1,0 +1,14 @@
+{
+	"required": true,
+	"package": "walksy.consumableoptimizer.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"ItemInHandRendererMixin",
+		"LivingEntityMixin",
+		"LocalPlayerMixin",
+		"MinecraftMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

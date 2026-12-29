@@ -1,0 +1,78 @@
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+import java.nio.charset.StandardCharsets
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
+
+def addLibraryBadgeToNestedMod = { byte[] source ->
+    def input = new ZipInputStream(new ByteArrayInputStream(source))
+    def outputBytes = new ByteArrayOutputStream()
+    def output = new ZipOutputStream(outputBytes)
+    ZipEntry entry
+    while ((entry = input.nextEntry) != null) {
+        byte[] contents = input.readAllBytes()
+        if (entry.name == 'fabric.mod.json') {
+            def metadata = new JsonSlurper().parseText(new String(contents, StandardCharsets.UTF_8))
+            if (!(metadata.custom instanceof Map)) metadata.custom = [:]
+            if (!(metadata.custom.modmenu instanceof Map)) metadata.custom.modmenu = [:]
+            def badges = metadata.custom.modmenu.badges instanceof List ? metadata.custom.modmenu.badges : []
+            if (!badges.contains('library')) badges = new ArrayList(badges) + ['library']
+            metadata.custom.modmenu.badges = badges
+            if (metadata.id == 'glowing_trims' && metadata.version instanceof String && metadata.version.endsWith('.x')) {
+                metadata.version = metadata.version.replaceAll(/\.x$/, '').replaceFirst(/^(\d+\.\d+\.\d+)\.(\d+)$/, '$1+mc26.$2')
+            }
+            contents = JsonOutput.toJson(metadata).getBytes(StandardCharsets.UTF_8)
+        }
+        def copied = new ZipEntry(entry.name)
+        if (entry.time >= 0) copied.time = entry.time
+        output.putNextEntry(copied)
+        output.write(contents)
+        output.closeEntry()
+        input.closeEntry()
+    }
+    input.close()
+    output.close()
+    return outputBytes.toByteArray()
+}
+
+tasks.register('hideBundledModsInModMenu') {
+    group = 'build'
+    description = 'Marks every nested bundled mod as a Mod Menu library so Meld is the only normal visible entry.'
+    dependsOn tasks.named('jar')
+    outputs.upToDateWhen { false }
+    doLast {
+        File archive = tasks.named('jar').get().archiveFile.get().asFile
+        File temporary = new File(archive.parentFile, archive.name + '.hidden.tmp')
+        int patched = 0
+        ZipFile outer = new ZipFile(archive)
+        ZipOutputStream rebuilt = new ZipOutputStream(new FileOutputStream(temporary))
+        try {
+            outer.entries().each { item ->
+                byte[] contents = outer.getInputStream(item).withCloseable { it.readAllBytes() }
+                if (item.name.startsWith('META-INF/jars/') && item.name.endsWith('.jar')) {
+                    contents = addLibraryBadgeToNestedMod(contents)
+                    patched++
+                }
+                def copied = new ZipEntry(item.name)
+                if (item.time >= 0) copied.time = item.time
+                rebuilt.putNextEntry(copied)
+                rebuilt.write(contents)
+                rebuilt.closeEntry()
+            }
+        } finally {
+            rebuilt.close()
+            outer.close()
+        }
+        if (!temporary.renameTo(archive)) {
+            archive.delete()
+            if (!temporary.renameTo(archive)) throw new GradleException('Could not replace the built Meld JAR with its Mod Menu-filtered copy')
+        }
+        logger.lifecycle("Meld Mod Menu packaging: marked ${patched} nested JARs as libraries.")
+    }
+}
+
+tasks.named('runClient') {
+    dependsOn tasks.named('hideBundledModsInModMenu')
+}

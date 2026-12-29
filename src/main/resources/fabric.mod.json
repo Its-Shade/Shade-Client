@@ -1,0 +1,53 @@
+{
+    "schemaVersion":  1,
+    "id":  "dev_sh1de",
+    "version":  "${version}",
+    "name":  "Shade",
+    "description":  "Shade Client — a clean, minimal set of vanilla-style Minecraft enhancements.",
+    "icon":  "assets/bolt/icon.png",
+    "authors":  [
+                    "shxde47"
+                ],
+    "contact":  {
+                    "homepage":  "https://www.youtube.com/@shxde47",
+                    "sources":  "https://github.com/r47ankur/BOLT"
+                },
+    "license":  "All-Rights-Reserved",
+    "environment":  "*",
+    "entrypoints":  {
+                        "preLaunch":  [
+                                          "dev.sh1de.bolt.client.MeldModMenuCompatPreLaunch"
+                                      ],
+                        "main":  [
+                                     "dev.sh1de.bolt.BOLT",
+                                     "dbrighthd.elytratrails.ElytraTrails"
+                                 ],
+                        "client":  [
+                                     "walksy.consumableoptimizer.ConsumableOptimizer",
+                                       "dev.sh1de.bolt.client.BOLTClient",
+                                       "dbrighthd.elytratrails.ElytraTrailsClient"
+                                   ],
+                        "walksylib":  [
+                                        "walksy.consumableoptimizer.config.ConsumableOptimizerConfig"
+                                    ]
+                    },
+    "accessWidener":  "meld.accesswidener",
+    "mixins":  [
+                   "bolt.client.mixins.json",
+                   "meld_nosigngui.mixins.json",
+                   "meld_glowingtrims.mixins.json",
+                   "meld_consumableoptimizer.mixins.json",
+                   "meld_clickthrough.mixins.json",
+                   "meld_breakingplace.mixins.json",
+                   "meld_betterf1.mixins.json",
+                   "meld_betterf1_accessor.mixins.json",
+                   "meld_smpessentials.mixins.json"
+               ],
+    "depends":  {
+                    "fabricloader":  "\u003e=0.20.1",
+                    "minecraft":  "26.3",
+                    "java":  "\u003e=25",
+                    "fabric-api":  "*",
+                    "walksylib":  ">=2.0.10"
+                }
+}

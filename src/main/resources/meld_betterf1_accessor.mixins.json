@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.sh1de.bolt.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "MeldBetterF1HudAccessor"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

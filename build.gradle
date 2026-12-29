@@ -1,0 +1,150 @@
+plugins {
+    id 'net.fabricmc.fabric-loom' version "${loom_version}"
+    id 'maven-publish'
+}
+
+loom {
+    accessWidenerPath = file("src/main/resources/meld.accesswidener")
+}
+
+version = project.mod_version
+group = project.maven_group
+
+base {
+    archivesName = project.archives_base_name
+}
+
+repositories {
+    mavenCentral()
+    maven { url = uri("$rootDir/tools/maven") }
+    maven {
+        name = "Modrinth"
+        url = "https://api.modrinth.com/maven"
+    }
+    maven {
+        name = "Fabric"
+        url = "https://maven.fabricmc.net/"
+    }
+    maven {
+        name = "Terraformers"
+        url = "https://maven.terraformersmc.com/"
+    }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+    compileOnly files("tools/inputs/SMPEssentials-1.0-26.3.jar")
+    // Runtime-only classpath copy without Fabric metadata; Meld owns the entrypoint and mixin config.
+    runtimeOnly files("tools/inputs/SMPEssentials-1.0-26.3-dev.jar")
+    // Continuity 3.0.1+26.3, bundled unchanged as a nested client-side mod (LGPL-3.0-only).
+    include(implementation("maven.modrinth:1IjD5062:Jt2sCWTQ"))
+
+    // Fresh Armor Bar by ZeroXXII, bundled unchanged as a nested client-side mod (LGPL-3.0-only).
+    include(implementation("maven.modrinth:vO9IpKuK:k3EuwXrT"))
+    // Mouse Tweaks 2.31 for MC 26.3 (BSD-3-Clause), merged into Meld at packaging.
+    include(implementation("maven.modrinth:aC3cM3Vq:LeMuMhLv"))
+    // Glowing Trims by terex-mint (MIT), nested as a Meld child mod.
+    include(implementation("maven.modrinth:V1c2WNSt:Vg7gL2OC"))
+    // WalksyLib 2.0.10+26.3 required by Consumable Optimizer (MIT).
+    include(implementation("maven.modrinth:7P86n6Vg:cwevvH8Y"))
+    // MasEffects v2 (LGPL-3.0-or-later) + ukulib (MPL-2.0).
+    include(implementation("maven.modrinth:bppzc3HJ:cQ3nwAhk"))
+    include(implementation("maven.modrinth:Y8uFrUil:CzNkLp0r"))
+    // Spear Effects (MIT), reuses bundled WalksyLib.
+    include(implementation("maven.modrinth:EGAnNC6p:NjdGhHwd"))
+    // Visuality (MIT) + Cloth Config (LGPL-3.0-only).
+    include(implementation("maven.modrinth:rI0hvYcd:BNe9kpJ7"))
+    include(implementation("maven.modrinth:9s6osm5g:vlfDgGDj"))
+    // Stfu / shuttfup (MIT) + YACL (LGPL-3.0-or-later).
+    include(implementation("maven.modrinth:Rg9WdvvR:3QE150pC"))
+    include(implementation("maven.modrinth:1eAoo2KR:GAdyZJj9"))
+    // Screenshot Overhaul (MIT), Shotify-style gallery/previews/metadata.
+    include(implementation("maven.modrinth:wYSKV506:hC7KsOmH"))
+    // Explosive Enhancement (MIT) by Superkat32.
+    include(implementation("maven.modrinth:OSQ8mw2r:q9vZmPqg"))
+    // Axolotl Buckets (MIT) by Roundaround.
+    include(implementation("maven.modrinth:6tlhZmC5:GG7SiKGo"))
+    // Disproven's Mend IQ (MIT).
+    include(implementation("local.meld:mend-iq:1.6.0+26.3"))
+    compileOnly "org.projectlombok:lombok:1.18.44"
+    annotationProcessor "org.projectlombok:lombok:1.18.44"
+}
+
+processResources {
+    inputs.property "version", project.version
+
+    filesMatching("fabric.mod.json") {
+        expand "version": project.version
+    }
+}
+
+def javaVersion = 25
+
+sourceSets {
+    modmenuCompat {
+        compileClasspath += sourceSets.main.compileClasspath
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = "UTF-8"
+    options.release = javaVersion
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(javaVersion)
+    }
+    withSourcesJar()
+}
+
+tasks.register('packageModMenuCompatJar', Jar) {
+    dependsOn tasks.named('modmenuCompatClasses')
+    from sourceSets.modmenuCompat.output
+    archiveFileName = 'modmenu-api.jar'
+    destinationDirectory = layout.buildDirectory.dir('generated/modmenu-compat/META-INF/shade-compat')
+}
+
+sourceSets.main.resources.srcDir layout.buildDirectory.dir('generated/modmenu-compat')
+
+tasks.named('processResources') {
+    dependsOn tasks.named('packageModMenuCompatJar')
+}
+
+tasks.named('sourcesJar') {
+    dependsOn tasks.named('packageModMenuCompatJar')
+}
+
+
+jar {
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    // SMP Essentials classes and resources are merged into Meld; its separate Fabric metadata is omitted.
+    from(zipTree(file("tools/inputs/SMPEssentials-1.0-26.3.jar"))) {
+        exclude "META-INF/**", "fabric.mod.json", "smpessentials.mixins.json"
+    }
+    from(zipTree(file("tools/inputs/SMPEssentials-1.0-26.3.jar"))) {
+        include "smpessentials.mixins.json"
+        rename { "meld_smpessentials.mixins.json" }
+    }
+    // Preserve the upstream mod metadata that declares its MIT license.
+    from(zipTree(file("tools/inputs/SMPEssentials-1.0-26.3.jar"))) {
+        include "fabric.mod.json"
+        into "META-INF/licenses"
+        rename { "SMPEssentials-fabric.mod.json" }
+    }}
+
+
+apply from: file('tools/HideNestedMods.gradle')
+
+tasks.register('copyMeldJarToDownloads', Copy) {
+    dependsOn tasks.named('hideBundledModsInModMenu')
+    from(tasks.named('jar').flatMap { it.archiveFile })
+    into new File(System.getProperty('user.home'), 'Downloads/minecraft/Meld Builds')
+}
+
+tasks.named('build') {
+    finalizedBy tasks.named('copyMeldJarToDownloads')
+}
+
